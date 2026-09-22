@@ -10,12 +10,12 @@
     {"place": 3, "amount": "500 ₽", "mushroom": "🍄"}
   ],
   "participants": [
-  {"name": "Субботин Сергей", "successes": 116},
-  {"name": "Бутасова Кристина", "successes": 75},
-  {"name": "Храмова Луиза", "successes": 67},
-  {"name": "Кривонос Роман", "successes": 60},
-  {"name": "Паладыч Анастасия", "successes": 53},
-  {"name": "Филатова Екатерина", "successes": 51},
-  {"name": "Косиченко Олеся", "successes": 46}
+  {"name": "Субботин Сергей", "successes": 175},
+  {"name": "Храмова Луиза", "successes": 109},
+  {"name": "Филатова Екатерина", "successes": 104},
+  {"name": "Бутасова Кристина", "successes": 98},
+  {"name": "Кривонос Роман", "successes": 97},
+  {"name": "Паладыч Анастасия", "successes": 89},
+  {"name": "Василевская Залина", "successes": 70}
 ]
 }
