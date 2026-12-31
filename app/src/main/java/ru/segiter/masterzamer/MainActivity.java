@@ -72,8 +72,13 @@ public class MainActivity extends Activity {
             });
             printView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
         }); }
+        @JavascriptInterface public void dial(String number) { runOnUiThread(() -> {
+            if (number == null || !number.matches("[+0-9]{1,25}")) return;
+            try { startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + number))); }
+            catch (Exception e) { toast("Не удалось открыть телефон"); }
+        }); }
         @JavascriptInterface public void openUpdates() { runOnUiThread(() -> {
-            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/SeGitEr/top-operators-autumn/releases/latest"))); }
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/SeGitEr/top-operators-autumn/releases"))); }
             catch (Exception e) { toast("Не удалось открыть браузер"); }
         }); }
     }
