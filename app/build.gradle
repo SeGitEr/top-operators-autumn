@@ -6,8 +6,8 @@ android {
         applicationId 'ru.segiter.masterzamer'
         minSdk 23
         targetSdk 34
-        versionCode (System.getenv('BUILD_NUMBER') ?: '1').toInteger()
-        versionName '0.1.' + (System.getenv('BUILD_NUMBER') ?: '1')
+        versionCode = (System.getenv('BUILD_NUMBER') ?: '1').toInteger()
+        versionName = '0.1.' + (System.getenv('BUILD_NUMBER') ?: '1')
     }
     signingConfigs {
         release {

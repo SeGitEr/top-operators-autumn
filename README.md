@@ -8,7 +8,7 @@ Android 6.0+ — замеры окон, дверей, балконов и лод
 ## Сборка
 - GitHub Actions → Android APK → Run workflow (main).
 - Для постоянной подписи добавить в Settings → Secrets and variables → Actions два repository secret: MASTER_ZAMER_KEYSTORE_B64 (base64 PKCS12), MASTER_ZAMER_SIGNING_PASSWORD (пароль). Alias: masterzamer. Сохранять один ключ для всех выпусков; никогда не публиковать его.
-- Без секретов workflow собирает отдельный тестовый APK с суффиксом .preview, только в Artifacts. Он не является релизом и не обновляет основное приложение.
+- Без секретов workflow собирает отдельный тестовый APK с суффиксом .preview, в Artifacts и отдельном предварительном релизе (TEST). Подпись TEST может меняться; экспортируйте замеры перед переустановкой. TEST не обновляет основное приложение.
 - После настройки секретов workflow публикует подписанный Master-Zamer.apk в Releases. Версии 0.1.N, versionCode N. Установка поверх сохраняет localStorage при неизменной подписи и applicationId; предварительно сохранить JSON-копию.
 - Не размещать клиентские замеры или резервные копии в GitHub.
 
