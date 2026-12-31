@@ -1,0 +1,103 @@
+package ru.segiter.masterzamer;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.print.PrintManager;
+import android.print.PrintAttributes;
+import android.webkit.*;
+import android.widget.Toast;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+
+public class MainActivity extends Activity {
+    private static final String HOME = "file:///android_asset/index.html";
+    private WebView web, printView;
+    private ValueCallback<Uri[]> chooser;
+    private String pendingBackup;
+    private static final int PICK = 101, SAVE = 102;
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().setStatusBarColor(0xff163c51);
+        getWindow().setNavigationBarColor(0xff163c51);
+        web = new WebView(this);
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(true);
+        settings.setAllowFileAccessFromFileURLs(false);
+        settings.setAllowUniversalAccessFromFileURLs(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        web.addJavascriptInterface(new Native(), "AndroidApp");
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                return !HOME.equals(r.getUrl().toString());
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView v, String url) { return !HOME.equals(url); }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (chooser != null) chooser.onReceiveValue(null);
+                chooser = callback;
+                try { startActivityForResult(params.createIntent(), PICK); }
+                catch (Exception ex) { chooser.onReceiveValue(null); chooser = null; toast("Не удалось открыть файлы"); }
+                return true;
+            }
+        });
+        setContentView(web);
+        web.loadUrl(HOME);
+    }
+    private void toast(String text) { Toast.makeText(this, text, Toast.LENGTH_LONG).show(); }
+    public class Native {
+        @JavascriptInterface public void saveBackup(String json) { runOnUiThread(() -> {
+            pendingBackup = json;
+            Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("application/json").putExtra(Intent.EXTRA_TITLE, "master-zamer-backup.json");
+            try { startActivityForResult(i, SAVE); } catch (Exception ex) { pendingBackup = null; toast("Не удалось открыть сохранение"); }
+        }); }
+        @JavascriptInterface public void printReport(String html) { runOnUiThread(() -> {
+            if (printView != null) printView.destroy();
+            printView = new WebView(MainActivity.this);
+            printView.getSettings().setJavaScriptEnabled(false);
+            printView.getSettings().setAllowFileAccess(false);
+            printView.getSettings().setBlockNetworkLoads(true);
+            printView.setWebViewClient(new WebViewClient() {
+                @Override public void onPageFinished(WebView v, String url) {
+                    PrintManager manager = (PrintManager)getSystemService(PRINT_SERVICE);
+                    manager.print("Мастер Замер — замерный лист", v.createPrintDocumentAdapter("Замерный лист"), new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build());
+                }
+            });
+            printView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
+        }); }
+        @JavascriptInterface public void openUpdates() { runOnUiThread(() -> {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/SeGitEr/top-operators-autumn/releases/latest"))); }
+            catch (Exception e) { toast("Не удалось открыть браузер"); }
+        }); }
+    }
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent intent) {
+        super.onActivityResult(requestCode, resultCode, intent);
+        if (requestCode == PICK && chooser != null) {
+            chooser.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, intent)); chooser = null;
+        } else if (requestCode == SAVE) {
+            if (resultCode == RESULT_OK && intent != null && intent.getData() != null && pendingBackup != null) {
+                try (OutputStream out = getContentResolver().openOutputStream(intent.getData(), "wt")) {
+                    if (out == null) throw new Exception("No output stream");
+                    out.write(pendingBackup.getBytes(StandardCharsets.UTF_8)); toast("Резервная копия сохранена");
+                } catch (Exception e) { toast("Ошибка сохранения резервной копии"); }
+            }
+            pendingBackup = null;
+        }
+    }
+    @Override public void onBackPressed() {
+        web.evaluateJavascript("if(typeof nativeBack==='function')nativeBack();", null);
+    }
+    @Override protected void onDestroy() {
+        if (chooser != null) { chooser.onReceiveValue(null); chooser = null; }
+        if (printView != null) printView.destroy();
+        if (web != null) { web.removeJavascriptInterface("AndroidApp"); web.destroy(); }
+        super.onDestroy();
+    }
+}

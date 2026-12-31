@@ -1,0 +1,28 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'ru.segiter.masterzamer'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'ru.segiter.masterzamer'
+        minSdk 23
+        targetSdk 34
+        versionCode (System.getenv('BUILD_NUMBER') ?: '1').toInteger()
+        versionName '0.1.' + (System.getenv('BUILD_NUMBER') ?: '1')
+    }
+    signingConfigs {
+        release {
+            if (System.getenv('SIGNING_KEYSTORE')) {
+                storeFile file(System.getenv('SIGNING_KEYSTORE'))
+                storeType 'PKCS12'
+                storePassword System.getenv('SIGNING_PASSWORD')
+                keyAlias 'masterzamer'
+                keyPassword System.getenv('SIGNING_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        debug { applicationIdSuffix '.preview'; versionNameSuffix '-preview' }
+        release { signingConfig signingConfigs.release; minifyEnabled false }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
