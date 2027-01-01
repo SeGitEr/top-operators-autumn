@@ -17,6 +17,8 @@ public class MainActivity extends Activity {
     private AppUpdater updater;
     private ValueCallback<Uri[]> chooser;
     private String pendingBackup;
+    private String pendingVoiceField;
+    private static final int FIELD_VOICE = 105;
     private static final int PICK = 101, SAVE = 102, VOICE = 103;
 
     @Override public void onCreate(Bundle state) {
@@ -80,6 +82,18 @@ public class MainActivity extends Activity {
             try { startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + number))); }
             catch (Exception e) { toast("Не удалось открыть телефон"); }
         }); }
+        @JavascriptInterface public void speakField(String token, String title) { runOnUiThread(() -> {
+            if (token == null || !token.matches("[0-9]{1,12}") || pendingVoiceField != null) return;
+            pendingVoiceField = token;
+            Intent i = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
+                .putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, title == null ? "Продиктуйте значение" : title)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+            try { startActivityForResult(i, FIELD_VOICE); }
+            catch (Exception ex) { pendingVoiceField = null; sendFieldVoice(token, ""); toast("Голосовой ввод недоступен на этом устройстве"); }
+        }); }
         @JavascriptInterface public void speakNote() { runOnUiThread(() -> {
             Intent i = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -95,11 +109,22 @@ public class MainActivity extends Activity {
         }); }
         @JavascriptInterface public void openUpdates() { runOnUiThread(() -> { if (updater != null) updater.check(true); }); }
     }
+    private void sendFieldVoice(String token, String value) {
+        if (web != null && token != null) web.evaluateJavascript("if(typeof receiveFieldVoice==='function')receiveFieldVoice(" + org.json.JSONObject.quote(token) + "," + org.json.JSONObject.quote(value == null ? "" : value) + ");", null);
+    }
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent intent) {
         super.onActivityResult(requestCode, resultCode, intent);
         if (requestCode == AppUpdater.PERMISSION_REQUEST) { if (updater != null) updater.permissionReturned(); return; }
         if (requestCode == PICK && chooser != null) {
             chooser.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, intent)); chooser = null;
+        } else if (requestCode == FIELD_VOICE) {
+            String token = pendingVoiceField; pendingVoiceField = null;
+            String value = "";
+            if (resultCode == RESULT_OK && intent != null) {
+                java.util.ArrayList<String> results = intent.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
+                if (results != null && !results.isEmpty()) value = results.get(0);
+            }
+            sendFieldVoice(token, value);
         } else if (requestCode == VOICE) {
             if (resultCode == RESULT_OK && intent != null) {
                 java.util.ArrayList<String> results = intent.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
