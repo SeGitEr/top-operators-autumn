@@ -16,7 +16,7 @@ public class MainActivity extends Activity {
     private WebView web, printView;
     private ValueCallback<Uri[]> chooser;
     private String pendingBackup;
-    private static final int PICK = 101, SAVE = 102;
+    private static final int PICK = 101, SAVE = 102, VOICE = 103;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -77,6 +77,19 @@ public class MainActivity extends Activity {
             try { startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + number))); }
             catch (Exception e) { toast("Не удалось открыть телефон"); }
         }); }
+        @JavascriptInterface public void speakNote() { runOnUiThread(() -> {
+            Intent i = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
+                .putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Продиктуйте комментарий к замеру");
+            try { startActivityForResult(i, VOICE); } catch (Exception ex) { toast("Голосовой ввод недоступен на этом устройстве"); }
+        }); }
+        @JavascriptInterface public void openMap(String address) { runOnUiThread(() -> {
+            if (address == null || address.trim().isEmpty()) return;
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(address)))); }
+            catch (Exception ex) { toast("Не найдено приложение карт"); }
+        }); }
         @JavascriptInterface public void openUpdates() { runOnUiThread(() -> {
             try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/SeGitEr/top-operators-autumn/releases"))); }
             catch (Exception e) { toast("Не удалось открыть браузер"); }
@@ -86,6 +99,12 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, intent);
         if (requestCode == PICK && chooser != null) {
             chooser.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, intent)); chooser = null;
+        } else if (requestCode == VOICE) {
+            if (resultCode == RESULT_OK && intent != null) {
+                java.util.ArrayList<String> results = intent.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
+                if (results != null && !results.isEmpty() && web != null)
+                    web.evaluateJavascript("if(typeof receiveVoice==='function')receiveVoice(" + org.json.JSONObject.quote(results.get(0)) + ");", null);
+            }
         } else if (requestCode == SAVE) {
             if (resultCode == RESULT_OK && intent != null && intent.getData() != null && pendingBackup != null) {
                 try (OutputStream out = getContentResolver().openOutputStream(intent.getData(), "wt")) {
