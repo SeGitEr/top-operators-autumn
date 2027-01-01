@@ -18,6 +18,10 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> chooser;
     private String pendingBackup;
     private String pendingVoiceField;
+    private android.speech.tts.TextToSpeech guideTts;
+    private boolean guideTtsReady;
+    private String queuedGuideToken, queuedGuideTitle;
+    private final android.os.Handler guideHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private static final int FIELD_VOICE = 105;
     private static final int PICK = 101, SAVE = 102, VOICE = 103;
 
@@ -52,6 +56,18 @@ public class MainActivity extends Activity {
         });
         setContentView(web);
         web.loadUrl(HOME);
+        guideTts = new android.speech.tts.TextToSpeech(this, status -> {
+            guideHandler.post(() -> {
+                if (guideTts == null || isDestroyed()) return;
+                guideTtsReady = status == android.speech.tts.TextToSpeech.SUCCESS
+                    && guideTts.setLanguage(new java.util.Locale("ru","RU")) >= 0;
+            });
+        });
+        guideTts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
+            @Override public void onStart(String id) {}
+            @Override public void onDone(String id) { guideHandler.post(() -> launchGuideVoice(id)); }
+            @Override public void onError(String id) { guideHandler.post(() -> launchGuideVoice(id)); }
+        });
         updater = new AppUpdater(this);
         web.postDelayed(() -> { if (!isFinishing() && updater != null) updater.check(false); }, 1800);
     }
@@ -82,6 +98,19 @@ public class MainActivity extends Activity {
             try { startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + number))); }
             catch (Exception e) { toast("Не удалось открыть телефон"); }
         }); }
+        @JavascriptInterface public void speakGuide(String token, String title) { runOnUiThread(() -> {
+            if (token == null || !token.matches("[0-9]{1,12}") || pendingVoiceField != null || queuedGuideToken != null) {
+                if (token != null) sendFieldVoice(token, ""); return;
+            }
+            queuedGuideToken=token; queuedGuideTitle=title;
+            if (guideTtsReady && guideTts != null) {
+                int r=guideTts.speak(title==null?"Назовите значение":title,android.speech.tts.TextToSpeech.QUEUE_FLUSH,null,token);
+                if (r==android.speech.tts.TextToSpeech.SUCCESS) {
+                    guideHandler.postDelayed(() -> launchGuideVoice(token), 6000); return;
+                }
+            }
+            launchGuideVoice(token);
+        }); }
         @JavascriptInterface public void speakField(String token, String title) { runOnUiThread(() -> {
             if (token == null || !token.matches("[0-9]{1,12}") || pendingVoiceField != null) return;
             pendingVoiceField = token;
@@ -108,6 +137,12 @@ public class MainActivity extends Activity {
             catch (Exception ex) { toast("Не найдено приложение карт"); }
         }); }
         @JavascriptInterface public void openUpdates() { runOnUiThread(() -> { if (updater != null) updater.check(true); }); }
+    }
+    private void launchGuideVoice(String token) {
+        if (isDestroyed() || token == null || !token.equals(queuedGuideToken)) return;
+        String title=queuedGuideTitle; queuedGuideToken=null; queuedGuideTitle=null;
+        if (guideTts != null) guideTts.stop();
+        new Native().speakField(token,title);
     }
     private void sendFieldVoice(String token, String value) {
         if (web != null && token != null) web.evaluateJavascript("if(typeof receiveFieldVoice==='function')receiveFieldVoice(" + org.json.JSONObject.quote(token) + "," + org.json.JSONObject.quote(value == null ? "" : value) + ");", null);
@@ -145,6 +180,8 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("if(typeof nativeBack==='function')nativeBack();", null);
     }
     @Override protected void onDestroy() {
+        guideHandler.removeCallbacksAndMessages(null);
+        if (guideTts != null) { guideTts.stop(); guideTts.shutdown(); guideTts=null; }
         if (updater != null) updater.close();
         if (chooser != null) { chooser.onReceiveValue(null); chooser = null; }
         if (printView != null) printView.destroy();
