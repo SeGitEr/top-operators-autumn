@@ -51,8 +51,8 @@ jobs:
             chmod 600 "$RUNNER_TEMP/master-zamer.p12"
             echo "release=true" >> "$GITHUB_OUTPUT"
           elif [ -z "$KEYSTORE_B64" ] && [ -z "$SIGNING_PASSWORD" ]; then
-            echo "::warning::Signing secrets not configured. Building separate TEST APK only."
-            echo "release=false" >> "$GITHUB_OUTPUT"
+            echo "::error::Permanent signing secrets are required for production releases."
+            exit 1
           else
             echo "::error::Both signing secrets must be configured."
             exit 1
