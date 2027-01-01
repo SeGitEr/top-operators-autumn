@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 public class MainActivity extends Activity {
     private static final String HOME = "file:///android_asset/index.html";
     private WebView web, printView;
+    private AppUpdater updater;
     private ValueCallback<Uri[]> chooser;
     private String pendingBackup;
     private static final int PICK = 101, SAVE = 102, VOICE = 103;
@@ -49,6 +50,8 @@ public class MainActivity extends Activity {
         });
         setContentView(web);
         web.loadUrl(HOME);
+        updater = new AppUpdater(this);
+        web.postDelayed(() -> { if (!isFinishing() && updater != null) updater.check(false); }, 1800);
     }
     private void toast(String text) { Toast.makeText(this, text, Toast.LENGTH_LONG).show(); }
     public class Native {
@@ -90,13 +93,11 @@ public class MainActivity extends Activity {
             try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(address)))); }
             catch (Exception ex) { toast("Не найдено приложение карт"); }
         }); }
-        @JavascriptInterface public void openUpdates() { runOnUiThread(() -> {
-            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/SeGitEr/top-operators-autumn/releases"))); }
-            catch (Exception e) { toast("Не удалось открыть браузер"); }
-        }); }
+        @JavascriptInterface public void openUpdates() { runOnUiThread(() -> { if (updater != null) updater.check(true); }); }
     }
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent intent) {
         super.onActivityResult(requestCode, resultCode, intent);
+        if (requestCode == AppUpdater.PERMISSION_REQUEST) { if (updater != null) updater.permissionReturned(); return; }
         if (requestCode == PICK && chooser != null) {
             chooser.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, intent)); chooser = null;
         } else if (requestCode == VOICE) {
@@ -119,6 +120,7 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("if(typeof nativeBack==='function')nativeBack();", null);
     }
     @Override protected void onDestroy() {
+        if (updater != null) updater.close();
         if (chooser != null) { chooser.onReceiveValue(null); chooser = null; }
         if (printView != null) printView.destroy();
         if (web != null) { web.removeJavascriptInterface("AndroidApp"); web.destroy(); }
