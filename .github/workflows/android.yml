@@ -39,6 +39,7 @@ jobs:
           Path('/tmp/master-zamer.js').write_text('\n'.join(re.findall(r'<script>(.*?)</script>',s,re.S)))
           PY
           node --check /tmp/master-zamer.js
+          node app/tests/geometry.test.js
       - name: Check signing configuration
         id: signing
         env:
@@ -89,11 +90,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
-          tag="master-zamer-v0.6.$BUILD_NUMBER"
+          tag="master-zamer-v0.7.$BUILD_NUMBER"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/Master-Zamer.apk dist/SHA256SUMS.txt --clobber
           else
-            gh release create "$tag" dist/Master-Zamer.apk dist/SHA256SUMS.txt --target "$GITHUB_SHA" --latest --title "Мастер Замер 0.6.$BUILD_NUMBER" --notes "Подписанный Android APK. Установка поверх предыдущей версии сохраняет локальную базу. Перед обновлением сделайте резервную копию."
+            gh release create "$tag" dist/Master-Zamer.apk dist/SHA256SUMS.txt --target "$GITHUB_SHA" --latest --title "Мастер Замер 0.7.$BUILD_NUMBER" --notes "Подписанный Android APK. Установка поверх предыдущей версии сохраняет локальную базу. Перед обновлением сделайте резервную копию."
           fi
       - name: Publish TEST prerelease
         if: steps.signing.outputs.release == 'false'
@@ -101,11 +102,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
-          tag="master-zamer-test-v0.6.$BUILD_NUMBER"
+          tag="master-zamer-test-v0.7.$BUILD_NUMBER"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/Master-Zamer-TEST.apk dist/SHA256SUMS.txt --clobber
           else
-            gh release create "$tag" dist/Master-Zamer-TEST.apk dist/SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --latest=false --title "Мастер Замер 0.6.$BUILD_NUMBER TEST" --notes "Пробная сборка с отдельным идентификатором приложения. Подпись тестовой версии может меняться; перед переустановкой экспортируйте замеры."
+            gh release create "$tag" dist/Master-Zamer-TEST.apk dist/SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --latest=false --title "Мастер Замер 0.7.$BUILD_NUMBER TEST" --notes "Пробная сборка с отдельным идентификатором приложения. Подпись тестовой версии может меняться; перед переустановкой экспортируйте замеры."
           fi
       - name: Remove signing key
         if: always()
